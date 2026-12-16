@@ -28,6 +28,7 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.pin.PinEntry
+import org.jellyfin.androidtv.ui.pin.PinEntryStatus
 import org.koin.compose.koinInject
 
 @Composable
@@ -41,12 +42,14 @@ fun SettingsProfileLockPinScreen() {
 	val session = remember { sessionRepository.currentSession.value } ?: return
 	var chosenPin by remember { mutableStateOf<String?>(null) }
 	var mismatch by remember { mutableStateOf(false) }
+	var saving by remember { mutableStateOf(false) }
 
 	fun submit(pin: String) {
 		mismatch = chosenPin != null && chosenPin != pin
 		when (chosenPin) {
 			null -> chosenPin = pin
 			pin -> scope.launch {
+				saving = true
 				profileLockRepository.setPin(session.serverId, session.userId, pin)
 				interactionTracker()
 				// Clears the titles this user has on the Android TV home screen
@@ -69,6 +72,12 @@ fun SettingsProfileLockPinScreen() {
 			captionContent = { Text(stringResource(if (mismatch) R.string.pin_mismatch else R.string.pin_choose_description)) },
 		)
 		Spacer(Modifier.height(24.dp))
-		key(chosenPin) { PinEntry(length = chosenPin?.length, onSubmit = ::submit) }
+		key(chosenPin) {
+			PinEntry(
+				length = chosenPin?.length,
+				onSubmit = ::submit,
+				status = if (saving) PinEntryStatus.ACCEPTED else PinEntryStatus.ENTERING,
+			)
+		}
 	}
 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.pin.PinEntry
+import org.jellyfin.androidtv.ui.pin.PinEntryStatus
 import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.util.createBundle
 import org.jellyfin.sdk.model.serializer.toUUID
@@ -66,8 +68,8 @@ private fun UserPinScreen(
 	onConnectionFailed: () -> Unit,
 ) {
 	val scope = rememberCoroutineScope()
-	var busy by remember { mutableStateOf(false) }
-	var incorrect by remember { mutableStateOf(false) }
+	var status by remember { mutableStateOf(PinEntryStatus.ENTERING) }
+	val busy = status == PinEntryStatus.CHECKING || status == PinEntryStatus.ACCEPTED
 	var blockedUntil by remember { mutableLongStateOf(initialBlockedUntil) }
 	var blockedSeconds by remember { mutableLongStateOf(0) }
 
@@ -80,24 +82,30 @@ private fun UserPinScreen(
 	}
 
 	fun submit(pin: String) {
-		busy = true
-		incorrect = false
+		status = PinEntryStatus.CHECKING
 		scope.launch {
 			authenticate(pin).collect { state ->
+				status = when (state) {
+					// The activity responds to the new session
+					AuthenticatingState,
+					AuthenticatedState -> PinEntryStatus.ACCEPTED
+					IncorrectPinState,
+					is PinBlockedState -> PinEntryStatus.REJECTED
+					else -> PinEntryStatus.ENTERING
+				}
+
 				when (state) {
-					IncorrectPinState -> incorrect = true
 					is PinBlockedState -> blockedUntil = state.until
 					RequirePinState,
 					RequireSignInState -> onUsePassword()
 					ServerUnavailableState,
 					is ApiClientErrorLoginState,
 					is ServerVersionNotSupported -> onConnectionFailed()
-					// The activity responds to the new session
 					AuthenticatingState,
-					AuthenticatedState -> Unit
+					AuthenticatedState,
+					IncorrectPinState -> Unit
 				}
 			}
-			busy = false
 		}
 	}
 
@@ -113,7 +121,8 @@ private fun UserPinScreen(
 		Text(
 			text = when {
 				blockedSeconds > 0 -> stringResource(R.string.pin_blocked, DateUtils.formatElapsedTime(blockedSeconds))
-				incorrect -> stringResource(R.string.pin_incorrect)
+				status == PinEntryStatus.ACCEPTED -> stringResource(R.string.pin_correct)
+				status == PinEntryStatus.REJECTED -> stringResource(R.string.pin_incorrect)
 				else -> stringResource(R.string.pin_enter)
 			},
 			fontSize = 16.sp,
@@ -122,11 +131,12 @@ private fun UserPinScreen(
 		Spacer(Modifier.height(24.dp))
 		PinEntry(
 			length = pinLength,
-			enabled = !busy && blockedSeconds == 0L,
+			status = status,
+			enabled = blockedSeconds == 0L,
 			onSubmit = ::submit,
 		)
 		Spacer(Modifier.height(24.dp))
-		Button(onClick = onUsePassword) { Text(stringResource(R.string.pin_use_password)) }
+		Button(onClick = onUsePassword, modifier = Modifier.alpha(if (busy) 0f else 1f)) { Text(stringResource(R.string.pin_use_password)) }
 	}
 }
 

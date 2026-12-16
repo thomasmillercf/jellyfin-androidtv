@@ -131,6 +131,13 @@ class InteractionTrackerViewModel(
 			}
 		}
 
+		restartProfileLockTimer()
+
+		// Update KEEP_SCREEN_ON flag value
+		_keepScreenOn.value = inAppEnabled || locks > 0
+	}
+
+	fun restartProfileLockTimer() {
 		profileLockTimer?.cancel()
 		val profileLockTimeout = profileLockTimeout
 		if (profileLockTimeout != null && !activityPaused && locks == 0) {
@@ -139,9 +146,6 @@ class InteractionTrackerViewModel(
 				_profileIdle.emit(Unit)
 			}
 		}
-
-		// Update KEEP_SCREEN_ON flag value
-		_keepScreenOn.value = inAppEnabled || locks > 0
 	}
 
 	/**

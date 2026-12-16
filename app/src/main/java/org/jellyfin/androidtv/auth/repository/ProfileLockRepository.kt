@@ -24,10 +24,12 @@ sealed interface PinResult {
 	data object Incorrect : PinResult
 	data class Blocked(val remaining: Duration) : PinResult
 	data object PasswordRequired : PinResult
+	data object ServerUnavailable : PinResult
 }
 
 /**
- * Manages the optional PIN for stored users. It guards the stored access token and is never sent to the server.
+ * Manages the optional PIN for stored users. It guards the stored access token. A PIN set on the TV stays on the TV,
+ * while a PIN set on the server is only checked there.
  */
 interface ProfileLockRepository {
 	val hasLocks: Boolean
@@ -40,6 +42,8 @@ interface ProfileLockRepository {
 	fun getRemainingDelay(serverId: UUID, userId: UUID): Duration
 	suspend fun verifyPin(serverId: UUID, userId: UUID, pin: String): PinResult
 	suspend fun clearFailedAttempts(serverId: UUID, userId: UUID)
+	suspend fun syncServerPin(serverId: UUID, userId: UUID)
+	suspend fun syncServerPins(serverId: UUID)
 
 	companion object {
 		val PIN_LENGTH = 4..6
@@ -49,6 +53,7 @@ interface ProfileLockRepository {
 
 class ProfileLockRepositoryImpl(
 	private val authenticationStore: AuthenticationStore,
+	private val serverPinApi: ServerPinApi,
 	private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : ProfileLockRepository {
 	companion object {
@@ -113,8 +118,53 @@ class ProfileLockRepositoryImpl(
 		mutex.withLock { checkPin(serverId, userId, pin) }
 	}
 
+	override suspend fun syncServerPin(serverId: UUID, userId: UUID) {
+		val address = authenticationStore.getServer(serverId)?.address ?: return
+		val accessToken = authenticationStore.getUser(serverId, userId)?.accessToken ?: return
+		val hasPin = serverPinApi.hasPin(address, userId, accessToken) ?: return
+
+		update(serverId, userId) { current ->
+			when {
+				hasPin && current?.onServer == true -> current
+				// A PIN on the server replaces one set on the TV
+				hasPin -> ProfileLock(
+					pinLength = 0,
+					idleTimeout = current?.idleTimeout ?: ProfileLockRepository.DEFAULT_IDLE_TIMEOUT.inWholeMilliseconds,
+					onServer = true,
+				)
+				current?.onServer == true -> null
+				else -> current
+			}
+		}
+	}
+
+	override suspend fun syncServerPins(serverId: UUID) {
+		authenticationStore.getUsers(serverId).orEmpty()
+			.filterValues { it.accessToken != null }
+			.keys
+			.forEach { userId -> syncServerPin(serverId, userId) }
+	}
+
+	private suspend fun checkServerPin(serverId: UUID, userId: UUID, pin: String): PinResult {
+		val address = authenticationStore.getServer(serverId)?.address ?: return PinResult.PasswordRequired
+		val accessToken = authenticationStore.getUser(serverId, userId)?.accessToken ?: return PinResult.PasswordRequired
+
+		return when (serverPinApi.verifyPin(address, userId, accessToken, pin)) {
+			ServerPinResult.CORRECT -> PinResult.Correct
+			ServerPinResult.INCORRECT -> PinResult.Incorrect
+			// The server refuses PINs for a while after too many wrong ones
+			ServerPinResult.LOCKED_OUT -> PinResult.PasswordRequired
+			ServerPinResult.NOT_SET -> {
+				save(serverId, userId, null)
+				PinResult.Correct
+			}
+			ServerPinResult.UNAVAILABLE -> PinResult.ServerUnavailable
+		}
+	}
+
 	private suspend fun checkPin(serverId: UUID, userId: UUID, pin: String): PinResult {
 		val lock = getLock(serverId, userId) ?: return PinResult.PasswordRequired
+		if (lock.onServer) return checkServerPin(serverId, userId, pin)
 		if (lock.failedAttempts >= ATTEMPTS_BEFORE_PASSWORD) return PinResult.PasswordRequired
 
 		val remainingDelay = getRemainingDelay(serverId, userId)

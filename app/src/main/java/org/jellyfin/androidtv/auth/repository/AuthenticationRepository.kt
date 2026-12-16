@@ -133,6 +133,7 @@ class AuthenticationRepositoryImpl(
 			PinResult.Incorrect -> emit(IncorrectPinState)
 			is PinResult.Blocked -> emit(PinBlockedState(result.remaining))
 			PinResult.PasswordRequired -> emit(RequireSignInState)
+			PinResult.ServerUnavailable -> emit(ServerUnavailableState)
 			PinResult.Correct -> {
 				val accessToken = authenticationStore.getUser(server.id, user.id)?.accessToken
 				if (accessToken == null) emit(RequireSignInState)
@@ -191,6 +192,7 @@ class AuthenticationRepositoryImpl(
 
 		authenticateFinish(server, userInfo, accessToken)
 		profileLockRepository.clearFailedAttempts(server.id, user.id)
+		profileLockRepository.syncServerPin(server.id, user.id)
 		val success = setActiveSession(user, server)
 		if (success) {
 			emit(AuthenticatedState)
@@ -212,6 +214,7 @@ class AuthenticationRepositoryImpl(
 			// Update user info
 			val userInfo by userApiClient.userApi.getCurrentUser()
 			authenticateFinish(server, userInfo, user.accessToken.orEmpty())
+			profileLockRepository.syncServerPin(server.id, user.id)
 			emit(AuthenticatedState)
 		} catch (err: TimeoutException) {
 			Timber.e(err, "Failed to connect to server")

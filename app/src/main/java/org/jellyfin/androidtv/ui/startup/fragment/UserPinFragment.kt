@@ -65,7 +65,7 @@ import kotlin.time.TimeSource
 @Composable
 private fun UserPinScreen(
 	userName: String,
-	pinLength: Int,
+	pinLength: Int?,
 	initialDelay: Duration,
 	authenticate: (pin: String) -> Flow<LoginState>,
 	onUsePassword: () -> Unit,
@@ -173,7 +173,7 @@ class UserPinFragment : Fragment() {
 		JellyfinTheme {
 			UserPinScreen(
 				userName = user.name,
-				pinLength = lock.pinLength,
+				pinLength = lock.pinLength.takeIf { it > 0 },
 				initialDelay = remember { profileLockRepository.getRemainingDelay(serverId, userId) },
 				authenticate = { pin -> startupViewModel.authenticatePin(server, user, pin) },
 				onUsePassword = { showPasswordLogin(serverId.toString(), user.name) },

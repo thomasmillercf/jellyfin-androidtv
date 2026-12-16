@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.auth.model.AuthenticationStoreServer
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import java.util.UUID
@@ -27,6 +29,9 @@ class ProfileLockRepositoryTests : FunSpec({
 	lateinit var users: MutableMap<UUID, AuthenticationStoreUser>
 	lateinit var store: AuthenticationStore
 	lateinit var timeSource: TestTimeSource
+	lateinit var serverPinApi: ServerPinApi
+	var serverHasPin: Boolean? = false
+	var serverResult = ServerPinResult.CORRECT
 	lateinit var repository: ProfileLockRepository
 
 	beforeTest {
@@ -36,6 +41,7 @@ class ProfileLockRepositoryTests : FunSpec({
 		)
 		store = mockk {
 			every { getServers() } returns mapOf(server to mockk())
+			every { getServer(server) } returns mockk<AuthenticationStoreServer> { every { address } returns "http://server" }
 			every { getUsers(server) } answers { users }
 			every { getUser(server, any()) } answers { users[secondArg()] }
 			every { putUser(server, any(), any()) } answers {
@@ -44,7 +50,13 @@ class ProfileLockRepositoryTests : FunSpec({
 			}
 		}
 		timeSource = TestTimeSource()
-		repository = ProfileLockRepositoryImpl(store, timeSource)
+		serverHasPin = false
+		serverResult = ServerPinResult.CORRECT
+		serverPinApi = mockk {
+			coEvery { hasPin(any(), any(), any()) } answers { serverHasPin }
+			coEvery { verifyPin(any(), any(), any(), any()) } answers { serverResult }
+		}
+		repository = ProfileLockRepositoryImpl(store, serverPinApi, timeSource)
 	}
 
 	suspend fun failTimes(count: Int) = repeat(count) {
@@ -123,7 +135,7 @@ class ProfileLockRepositoryTests : FunSpec({
 		repository.setPin(server, adult, "1234")
 		failTimes(9)
 
-		val restarted = ProfileLockRepositoryImpl(store, timeSource)
+		val restarted = ProfileLockRepositoryImpl(store, serverPinApi, timeSource)
 		restarted.verifyPin(server, adult, "1234").shouldBeInstanceOf<PinResult.Blocked>()
 		timeSource += 10.minutes
 		restarted.verifyPin(server, adult, "0000") shouldBe PinResult.PasswordRequired
@@ -143,7 +155,7 @@ class ProfileLockRepositoryTests : FunSpec({
 		timeSource += 20.seconds
 		repository.getRemainingDelay(server, adult) shouldBe 10.seconds
 
-		ProfileLockRepositoryImpl(store, timeSource).getRemainingDelay(server, adult) shouldBe 30.seconds
+		ProfileLockRepositoryImpl(store, serverPinApi, timeSource).getRemainingDelay(server, adult) shouldBe 30.seconds
 	}
 
 	test("Leaving during the check of a correct PIN does not count as a wrong attempt") {
@@ -178,5 +190,71 @@ class ProfileLockRepositoryTests : FunSpec({
 		repository.removePin(server, adult)
 
 		repository.hasLocks shouldBe false
+	}
+
+	test("A PIN set on the server locks the profile and is checked there") {
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+
+		repository.getLock(server, adult)?.onServer shouldBe true
+		repository.getLock(server, adult)?.hash shouldBe ""
+		repository.hasLocks shouldBe true
+
+		serverResult = ServerPinResult.INCORRECT
+		repository.verifyPin(server, adult, "0000") shouldBe PinResult.Incorrect
+		serverResult = ServerPinResult.CORRECT
+		repository.verifyPin(server, adult, "1234") shouldBe PinResult.Correct
+	}
+
+	test("A server PIN replaces a TV PIN but keeps the idle timeout") {
+		repository.setPin(server, adult, "1234")
+		repository.setIdleTimeout(server, adult, 10.minutes)
+
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+
+		repository.getLock(server, adult)?.onServer shouldBe true
+		repository.getLock(server, adult)?.idleTimeout shouldBe 10.minutes.inWholeMilliseconds
+	}
+
+	test("Removing the PIN on the server unlocks the profile, but a TV PIN stays") {
+		serverHasPin = true
+		repository.syncServerPins(server)
+		serverHasPin = false
+		repository.syncServerPins(server)
+		repository.hasLocks shouldBe false
+
+		repository.setPin(server, child, "1234")
+		repository.syncServerPins(server)
+		repository.getLock(server, child)?.onServer shouldBe false
+	}
+
+	test("An unreachable server leaves the lock as it was") {
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+		serverHasPin = null
+		repository.syncServerPin(server, adult)
+		repository.getLock(server, adult)?.onServer shouldBe true
+
+		serverResult = ServerPinResult.UNAVAILABLE
+		repository.verifyPin(server, adult, "1234") shouldBe PinResult.ServerUnavailable
+		repository.getLock(server, adult)?.onServer shouldBe true
+	}
+
+	test("A server lockout asks for the password") {
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+
+		serverResult = ServerPinResult.LOCKED_OUT
+		repository.verifyPin(server, adult, "1234") shouldBe PinResult.PasswordRequired
+	}
+
+	test("A PIN removed on the server since the last check opens the profile") {
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+
+		serverResult = ServerPinResult.NOT_SET
+		repository.verifyPin(server, adult, "1234") shouldBe PinResult.Correct
+		repository.getLock(server, adult) shouldBe null
 	}
 })

@@ -25,7 +25,9 @@ import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.ProvideLocalInteractionTracker
 import org.jellyfin.androidtv.ui.composable.compat.AppNavigationHost
+import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
@@ -40,6 +42,7 @@ class MainActivity : FragmentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
+	private val mediaManager by inject<MediaManager>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
@@ -52,6 +55,12 @@ class MainActivity : FragmentActivity() {
 			.onEach { keepScreenOn ->
 				if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 				else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+			}.launchIn(lifecycleScope)
+
+		interactionTrackerViewModel.profileIdle.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+			.onEach {
+				if (mediaManager.isPlayingAudio) interactionTrackerViewModel.notifyInteraction(canCancel = false, userInitiated = false)
+				else returnToProfilePicker()
 			}.launchIn(lifecycleScope)
 
 		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset(clearHistory = true)
@@ -88,6 +97,14 @@ class MainActivity : FragmentActivity() {
 		interactionTrackerViewModel.activityPaused = false
 	}
 
+	private fun returnToProfilePicker() {
+		mediaManager.clearAudioQueue()
+		sessionRepository.destroyCurrentSession()
+
+		startActivity(ActivityDestinations.startup(this))
+		finishAfterTransition()
+	}
+
 	private fun validateAuthentication(): Boolean {
 		if (sessionRepository.currentSession.value == null || userRepository.currentUser.value == null) {
 			Timber.w("Activity ${this::class.qualifiedName} started without a session, bouncing to StartupActivity")
@@ -107,6 +124,8 @@ class MainActivity : FragmentActivity() {
 
 	override fun onStop() {
 		super.onStop()
+
+		if (!isChangingConfigurations) sessionRepository.lockCurrentSession()
 
 		workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
 

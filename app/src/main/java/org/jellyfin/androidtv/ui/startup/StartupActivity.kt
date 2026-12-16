@@ -90,6 +90,9 @@ class StartupActivity : FragmentActivity() {
 
 		super.onCreate(savedInstanceState)
 
+		// The launcher, search and home screen can open this activity while a user is still signed in
+		sessionRepository.lockCurrentSession()
+
 		binding = ActivityStartupBinding.inflate(layoutInflater)
 		binding.background.setContent { AppBackground() }
 		binding.screensaver.isVisible = false

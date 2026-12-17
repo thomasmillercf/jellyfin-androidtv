@@ -98,4 +98,15 @@ class AuthenticationRepositoryTests : FunSpec({
 		coVerify(exactly = 1) { profileLockRepository.syncServerPin(server.id, user.id) }
 		coVerify(exactly = 1) { sessionRepository.switchCurrentSession(server.id, user.id) }
 	}
+
+	test("A PIN newly set on the server is asked for before an unlocked profile opens") {
+		storedUser = storedUser.copy(lock = null)
+		coEvery { profileLockRepository.syncServerPin(server.id, user.id) } answers {
+			storedUser = storedUser.copy(lock = lock.copy(onServer = true))
+		}
+
+		repository.authenticate(server, AutomaticAuthenticateMethod(user)).last() shouldBe RequirePinState
+
+		coVerify(exactly = 0) { sessionRepository.switchCurrentSession(any(), any()) }
+	}
 })

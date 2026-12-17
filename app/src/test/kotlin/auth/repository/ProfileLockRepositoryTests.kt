@@ -30,7 +30,7 @@ class ProfileLockRepositoryTests : FunSpec({
 	lateinit var store: AuthenticationStore
 	lateinit var timeSource: TestTimeSource
 	lateinit var serverPinApi: ServerPinApi
-	var serverHasPin: Boolean? = false
+	var serverStatus = ServerPinStatus.NOT_SET
 	var serverResult = ServerPinResult.CORRECT
 	lateinit var repository: ProfileLockRepository
 
@@ -50,10 +50,10 @@ class ProfileLockRepositoryTests : FunSpec({
 			}
 		}
 		timeSource = TestTimeSource()
-		serverHasPin = false
+		serverStatus = ServerPinStatus.NOT_SET
 		serverResult = ServerPinResult.CORRECT
 		serverPinApi = mockk {
-			coEvery { hasPin(any(), any(), any()) } answers { serverHasPin }
+			coEvery { getPinStatus(any(), any(), any()) } answers { serverStatus }
 			coEvery { verifyPin(any(), any(), any(), any()) } answers { serverResult }
 		}
 		repository = ProfileLockRepositoryImpl(store, serverPinApi, timeSource)
@@ -193,7 +193,7 @@ class ProfileLockRepositoryTests : FunSpec({
 	}
 
 	test("A PIN set on the server locks the profile and is checked there") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
 
 		repository.getLock(server, adult)?.onServer shouldBe true
@@ -210,7 +210,7 @@ class ProfileLockRepositoryTests : FunSpec({
 		repository.setPin(server, adult, "1234")
 		repository.setIdleTimeout(server, adult, 10.minutes)
 
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
 
 		repository.getLock(server, adult)?.onServer shouldBe true
@@ -218,9 +218,9 @@ class ProfileLockRepositoryTests : FunSpec({
 	}
 
 	test("Removing the PIN on the server unlocks the profile, but a TV PIN stays") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPins(server)
-		serverHasPin = false
+		serverStatus = ServerPinStatus.NOT_SET
 		repository.syncServerPins(server)
 		repository.hasLocks shouldBe false
 
@@ -230,9 +230,9 @@ class ProfileLockRepositoryTests : FunSpec({
 	}
 
 	test("An unreachable server leaves the lock as it was") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
-		serverHasPin = null
+		serverStatus = ServerPinStatus.UNKNOWN
 		repository.syncServerPin(server, adult)
 		repository.getLock(server, adult)?.onServer shouldBe true
 
@@ -242,7 +242,7 @@ class ProfileLockRepositoryTests : FunSpec({
 	}
 
 	test("A server lockout asks for the password") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
 
 		serverResult = ServerPinResult.LOCKED_OUT
@@ -250,16 +250,63 @@ class ProfileLockRepositoryTests : FunSpec({
 	}
 
 	test("A PIN removed on the server since the last check opens the profile") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
 
 		serverResult = ServerPinResult.NOT_SET
+		serverStatus = ServerPinStatus.NOT_SET
 		repository.verifyPin(server, adult, "1234") shouldBe PinResult.Correct
 		repository.getLock(server, adult) shouldBe null
 	}
 
+	test("A server that can't confirm the PIN was removed asks for the password") {
+		serverStatus = ServerPinStatus.SET
+		repository.syncServerPin(server, adult)
+
+		// For example a proxy in front of the server answering 404
+		serverResult = ServerPinResult.NOT_SET
+		serverStatus = ServerPinStatus.UNSUPPORTED
+		repository.verifyPin(server, adult, "1234") shouldBe PinResult.PasswordRequired
+		repository.getLock(server, adult)?.onServer shouldBe true
+	}
+
+	test("A server PIN the server no longer supports stays until a full sign-in") {
+		serverStatus = ServerPinStatus.SET
+		repository.syncServerPin(server, adult)
+
+		serverStatus = ServerPinStatus.UNSUPPORTED
+		repository.syncServerPin(server, adult)
+		repository.getLock(server, adult)?.onServer shouldBe true
+
+		repository.syncServerPin(server, adult, afterSignIn = true)
+		repository.getLock(server, adult) shouldBe null
+
+		// A TV PIN is never dropped by the server
+		repository.setPin(server, adult, "1234")
+		repository.syncServerPin(server, adult, afterSignIn = true)
+		repository.getLock(server, adult)?.onServer shouldBe false
+	}
+
+	test("Waiting for the server to check a PIN doesn't block other lock changes") {
+		serverStatus = ServerPinStatus.SET
+		repository.syncServerPin(server, adult)
+
+		val serverAnswer = CompletableDeferred<ServerPinResult>()
+		coEvery { serverPinApi.verifyPin(any(), any(), any(), any()) } coAnswers { serverAnswer.await() }
+
+		coroutineScope {
+			val check = launch(Dispatchers.Default) { repository.verifyPin(server, adult, "1234") }
+			repository.setIdleTimeout(server, adult, 10.minutes)
+			repository.getLock(server, adult)?.idleTimeout shouldBe 10.minutes.inWholeMilliseconds
+
+			serverAnswer.complete(ServerPinResult.CORRECT)
+			check.join()
+		}
+		repository.getLock(server, adult)?.pinLength shouldBe 4
+	}
+
 	test("The length of a server PIN is learned from the first right entry") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
 		repository.getLock(server, adult)?.pinLength shouldBe 0
 
@@ -276,7 +323,7 @@ class ProfileLockRepositoryTests : FunSpec({
 	}
 
 	test("A wrong server PIN forgets the learned length, in case the PIN changed") {
-		serverHasPin = true
+		serverStatus = ServerPinStatus.SET
 		repository.syncServerPin(server, adult)
 		repository.verifyPin(server, adult, "2468")
 		repository.getLock(server, adult)?.pinLength shouldBe 4

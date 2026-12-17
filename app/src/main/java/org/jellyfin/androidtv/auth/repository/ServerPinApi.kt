@@ -14,6 +14,17 @@ import org.jellyfin.sdk.model.DeviceInfo
 import timber.log.Timber
 import java.util.UUID
 
+enum class ServerPinStatus {
+	SET,
+	NOT_SET,
+
+	/** The server answered, but has no profile PINs, for example because it's older. */
+	UNSUPPORTED,
+
+	/** The server couldn't be asked, or gave an answer the app doesn't know. */
+	UNKNOWN,
+}
+
 enum class ServerPinResult {
 	CORRECT,
 	INCORRECT,
@@ -27,8 +38,7 @@ enum class ServerPinResult {
  * access token the app already holds for that user.
  */
 interface ServerPinApi {
-	/** Returns null when the answer is unknown, for example when the server can't be reached. */
-	suspend fun hasPin(address: String, userId: UUID, accessToken: String): Boolean?
+	suspend fun getPinStatus(address: String, userId: UUID, accessToken: String): ServerPinStatus
 	suspend fun verifyPin(address: String, userId: UUID, accessToken: String, pin: String): ServerPinResult
 }
 
@@ -37,7 +47,6 @@ class ServerPinApiImpl(
 	private val defaultDeviceInfo: DeviceInfo,
 ) : ServerPinApi {
 	private companion object {
-		const val STATUS_BAD_REQUEST = 400
 		const val STATUS_FORBIDDEN = 403
 		const val STATUS_NOT_FOUND = 404
 		const val STATUS_METHOD_NOT_ALLOWED = 405
@@ -53,16 +62,18 @@ class ServerPinApiImpl(
 	private fun createApi(address: String, userId: UUID, accessToken: String) =
 		jellyfin.createApi(address, accessToken, deviceInfo = defaultDeviceInfo.forUser(userId))
 
-	override suspend fun hasPin(address: String, userId: UUID, accessToken: String): Boolean? = withContext(Dispatchers.IO) {
+	override suspend fun getPinStatus(address: String, userId: UUID, accessToken: String) = withContext(Dispatchers.IO) {
 		try {
-			createApi(address, userId, accessToken).get<PinStatus>("/Users/Pin").content.hasPin
+			val hasPin = createApi(address, userId, accessToken).get<PinStatus>("/Users/Pin").content.hasPin
+			if (hasPin) ServerPinStatus.SET else ServerPinStatus.NOT_SET
 		} catch (err: InvalidStatusException) {
-			// Servers without profile PINs don't have the endpoint. Any other error leaves the lock as it was.
-			if (err.status in setOf(STATUS_BAD_REQUEST, STATUS_NOT_FOUND, STATUS_METHOD_NOT_ALLOWED)) false
-			else null.also { Timber.w(err, "Unable to read the profile PIN status") }
+			Timber.w(err, "Unable to read the profile PIN status")
+			// Servers without profile PINs don't have the endpoint
+			if (err.status == STATUS_NOT_FOUND || err.status == STATUS_METHOD_NOT_ALLOWED) ServerPinStatus.UNSUPPORTED
+			else ServerPinStatus.UNKNOWN
 		} catch (err: ApiClientException) {
 			Timber.w(err, "Unable to read the profile PIN status")
-			null
+			ServerPinStatus.UNKNOWN
 		}
 	}
 

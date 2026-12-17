@@ -171,13 +171,19 @@ class UserPinFragment : Fragment() {
 			return@content
 		}
 
+		// A wrong server PIN forgets the length, since the PIN may have changed on the server
+		var pinLength by remember { mutableStateOf(lock.pinLength.takeIf { it > 0 }) }
+
 		JellyfinTheme {
 			UserPinScreen(
 				userName = user.name,
-				pinLength = lock.pinLength.takeIf { it > 0 },
+				pinLength = pinLength,
 				initialDelay = remember { profileLockRepository.getRemainingDelay(serverId, userId) },
 				authenticate = { pin ->
 					startupViewModel.authenticatePin(server, user, pin).onEach { state ->
+						if (state == IncorrectPinState) {
+							pinLength = profileLockRepository.getLock(serverId, userId)?.pinLength?.takeIf { it > 0 }
+						}
 						if (state == RequireSignInState) {
 							Toast.makeText(context, R.string.pin_use_password_instead, Toast.LENGTH_LONG).show()
 						}

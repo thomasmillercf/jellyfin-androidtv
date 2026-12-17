@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
 import org.jellyfin.androidtv.auth.model.AuthenticateMethod
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
@@ -49,6 +50,7 @@ import org.jellyfin.sdk.model.api.UserDto
 import timber.log.Timber
 import java.time.Instant
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Repository to manage authentication of the user in the app.
@@ -67,6 +69,7 @@ interface AuthenticationRepository {
 
 private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_FORBIDDEN = 403
+private val SERVER_PIN_TIMEOUT = 5.seconds
 
 class AuthenticationRepositoryImpl(
 	private val jellyfin: Jellyfin,
@@ -113,9 +116,9 @@ class AuthenticationRepositoryImpl(
 	}
 
 	private fun authenticateAutomatic(server: Server, user: User): Flow<LoginState> = flow {
-		// Check the server first, in case its PIN was removed while the profile picker was open
-		if (authenticationStore.getUser(server.id, user.id)?.lock?.onServer == true) {
-			profileLockRepository.syncServerPin(server.id, user.id)
+		// Check the server first, in case a PIN was set or removed there since the last sign-in
+		if (authenticationStore.getUser(server.id, user.id)?.accessToken != null) {
+			withTimeoutOrNull(SERVER_PIN_TIMEOUT) { profileLockRepository.syncServerPin(server.id, user.id) }
 		}
 
 		emitAll(authenticateStoredUser(server, user))
@@ -201,7 +204,7 @@ class AuthenticationRepositoryImpl(
 
 		authenticateFinish(server, userInfo, accessToken)
 		profileLockRepository.clearFailedAttempts(server.id, user.id)
-		profileLockRepository.syncServerPin(server.id, user.id)
+		profileLockRepository.syncServerPin(server.id, user.id, afterSignIn = true)
 		val success = setActiveSession(user, server)
 		if (success) {
 			emit(AuthenticatedState)

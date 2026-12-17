@@ -1,8 +1,12 @@
 package org.jellyfin.androidtv.ui.settings.screen.profilelock
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,6 +36,12 @@ fun SettingsProfileLockScreen() {
 	val profileLockRepository = koinInject<ProfileLockRepository>()
 	val session = remember { sessionRepository.currentSession.value } ?: return
 	val lock = profileLockRepository.getLock(session.serverId, session.userId)
+	var confirmed by rememberSaveable(session.userId) { mutableStateOf(false) }
+
+	if (lock != null && !confirmed) {
+		ProfileLockConfirm(session.serverId, session.userId, onConfirmed = { confirmed = true })
+		return
+	}
 
 	SettingsColumn {
 		item {

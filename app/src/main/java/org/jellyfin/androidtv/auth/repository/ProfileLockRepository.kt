@@ -157,7 +157,13 @@ class ProfileLockRepositoryImpl(
 				}
 				PinResult.Correct
 			}
-			ServerPinResult.INCORRECT -> PinResult.Incorrect
+			ServerPinResult.INCORRECT -> {
+				// The PIN may have changed length on the server, so let any length be entered again
+				getLock(serverId, userId)?.let { lock ->
+					if (lock.pinLength != 0) save(serverId, userId, lock.copy(pinLength = 0))
+				}
+				PinResult.Incorrect
+			}
 			// The server refuses PINs for a while after too many wrong ones
 			ServerPinResult.LOCKED_OUT -> PinResult.PasswordRequired
 			ServerPinResult.NOT_SET -> {

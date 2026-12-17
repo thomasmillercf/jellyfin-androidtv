@@ -274,4 +274,20 @@ class ProfileLockRepositoryTests : FunSpec({
 		repository.syncServerPin(server, adult)
 		repository.getLock(server, adult)?.pinLength shouldBe 4
 	}
+
+	test("A wrong server PIN forgets the learned length, in case the PIN changed") {
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+		repository.verifyPin(server, adult, "2468")
+		repository.getLock(server, adult)?.pinLength shouldBe 4
+
+		// The PIN was changed to 6 digits on the server
+		serverResult = ServerPinResult.INCORRECT
+		repository.verifyPin(server, adult, "2468")
+		repository.getLock(server, adult)?.pinLength shouldBe 0
+
+		serverResult = ServerPinResult.CORRECT
+		repository.verifyPin(server, adult, "135790")
+		repository.getLock(server, adult)?.pinLength shouldBe 6
+	}
 })

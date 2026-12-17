@@ -5,9 +5,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ProfileLock(
-	@SerialName("salt") val salt: String,
-	@SerialName("hash") val hash: String,
+	@SerialName("salt") val salt: String = "",
+	@SerialName("hash") val hash: String = "",
 	@SerialName("pin_length") val pinLength: Int,
 	@SerialName("idle_timeout") val idleTimeout: Long,
 	@SerialName("failed_attempts") val failedAttempts: Int = 0,
+	// The PIN is kept and checked on the server, so salt and hash are empty
+	@SerialName("on_server") val onServer: Boolean = false,
 )

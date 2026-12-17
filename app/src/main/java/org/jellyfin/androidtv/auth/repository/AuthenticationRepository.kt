@@ -112,7 +112,16 @@ class AuthenticationRepositoryImpl(
 		}
 	}
 
-	private fun authenticateAutomatic(server: Server, user: User): Flow<LoginState> {
+	private fun authenticateAutomatic(server: Server, user: User): Flow<LoginState> = flow {
+		// Check the server first, in case its PIN was removed while the profile picker was open
+		if (authenticationStore.getUser(server.id, user.id)?.lock?.onServer == true) {
+			profileLockRepository.syncServerPin(server.id, user.id)
+		}
+
+		emitAll(authenticateStoredUser(server, user))
+	}
+
+	private fun authenticateStoredUser(server: Server, user: User): Flow<LoginState> {
 		Timber.i("Authenticating user ${user.id}")
 
 		// Automatic logic is disabled when the always authenticate preference is enabled

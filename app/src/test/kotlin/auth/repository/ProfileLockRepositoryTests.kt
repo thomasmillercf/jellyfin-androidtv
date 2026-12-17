@@ -257,4 +257,21 @@ class ProfileLockRepositoryTests : FunSpec({
 		repository.verifyPin(server, adult, "1234") shouldBe PinResult.Correct
 		repository.getLock(server, adult) shouldBe null
 	}
+
+	test("The length of a server PIN is learned from the first right entry") {
+		serverHasPin = true
+		repository.syncServerPin(server, adult)
+		repository.getLock(server, adult)?.pinLength shouldBe 0
+
+		serverResult = ServerPinResult.INCORRECT
+		repository.verifyPin(server, adult, "12345")
+		repository.getLock(server, adult)?.pinLength shouldBe 0
+
+		serverResult = ServerPinResult.CORRECT
+		repository.verifyPin(server, adult, "2468")
+		repository.getLock(server, adult)?.pinLength shouldBe 4
+
+		repository.syncServerPin(server, adult)
+		repository.getLock(server, adult)?.pinLength shouldBe 4
+	}
 })

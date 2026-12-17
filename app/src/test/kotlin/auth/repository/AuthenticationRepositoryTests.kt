@@ -17,6 +17,7 @@ import org.jellyfin.androidtv.auth.model.PrivateUser
 import org.jellyfin.androidtv.auth.model.ProfileLock
 import org.jellyfin.androidtv.auth.model.RequirePinState
 import org.jellyfin.androidtv.auth.model.RequireSignInState
+import org.jellyfin.androidtv.auth.model.ServerUnavailableState
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
@@ -78,6 +79,7 @@ class AuthenticationRepositoryTests : FunSpec({
 			PinResult.Incorrect to IncorrectPinState,
 			PinResult.Blocked(30.seconds) to PinBlockedState(30.seconds),
 			PinResult.PasswordRequired to RequireSignInState,
+			PinResult.ServerUnavailable to ServerUnavailableState,
 		).forEach { (result, state) ->
 			coEvery { profileLockRepository.verifyPin(any(), any(), any()) } returns result
 
@@ -85,5 +87,15 @@ class AuthenticationRepositoryTests : FunSpec({
 		}
 
 		coVerify(exactly = 0) { sessionRepository.switchCurrentSession(any(), any()) }
+	}
+
+	test("A server PIN is checked again before asking for it") {
+		storedUser = storedUser.copy(lock = lock.copy(onServer = true))
+		coEvery { profileLockRepository.syncServerPin(server.id, user.id) } answers { storedUser = storedUser.copy(lock = null) }
+
+		repository.authenticate(server, AutomaticAuthenticateMethod(user)).collect()
+
+		coVerify(exactly = 1) { profileLockRepository.syncServerPin(server.id, user.id) }
+		coVerify(exactly = 1) { sessionRepository.switchCurrentSession(server.id, user.id) }
 	}
 })

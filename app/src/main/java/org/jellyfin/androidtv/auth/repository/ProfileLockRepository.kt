@@ -150,7 +150,13 @@ class ProfileLockRepositoryImpl(
 		val accessToken = authenticationStore.getUser(serverId, userId)?.accessToken ?: return PinResult.PasswordRequired
 
 		return when (serverPinApi.verifyPin(address, userId, accessToken, pin)) {
-			ServerPinResult.CORRECT -> PinResult.Correct
+			ServerPinResult.CORRECT -> {
+				// The server doesn't share the PIN's length, so remember it to submit as soon as it's entered
+				getLock(serverId, userId)?.let { lock ->
+					if (lock.pinLength != pin.length) save(serverId, userId, lock.copy(pinLength = pin.length))
+				}
+				PinResult.Correct
+			}
 			ServerPinResult.INCORRECT -> PinResult.Incorrect
 			// The server refuses PINs for a while after too many wrong ones
 			ServerPinResult.LOCKED_OUT -> PinResult.PasswordRequired

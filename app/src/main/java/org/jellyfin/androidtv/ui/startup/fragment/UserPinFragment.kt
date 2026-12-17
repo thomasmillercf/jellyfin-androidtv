@@ -35,6 +35,7 @@ import androidx.fragment.app.replace
 import androidx.fragment.compose.content
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
@@ -175,7 +176,13 @@ class UserPinFragment : Fragment() {
 				userName = user.name,
 				pinLength = lock.pinLength.takeIf { it > 0 },
 				initialDelay = remember { profileLockRepository.getRemainingDelay(serverId, userId) },
-				authenticate = { pin -> startupViewModel.authenticatePin(server, user, pin) },
+				authenticate = { pin ->
+					startupViewModel.authenticatePin(server, user, pin).onEach { state ->
+						if (state == RequireSignInState) {
+							Toast.makeText(context, R.string.pin_use_password_instead, Toast.LENGTH_LONG).show()
+						}
+					}
+				},
 				onUsePassword = { showPasswordLogin(serverId.toString(), user.name) },
 				onConnectionFailed = {
 					Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_LONG).show()

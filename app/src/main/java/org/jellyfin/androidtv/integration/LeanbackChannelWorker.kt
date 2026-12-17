@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.repository.SessionVisibility
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.integration.provider.ImageProvider
@@ -94,6 +96,7 @@ class LeanbackChannelWorker(
 	}
 
 	private val api by inject<ApiClient>()
+	private val sessionRepository by inject<SessionRepository>()
 	private val userPreferences by inject<UserPreferences>()
 	private val userViewsRepository by inject<UserViewsRepository>()
 	private val imageHelper by inject<ImageHelper>()
@@ -104,11 +107,13 @@ class LeanbackChannelWorker(
 	override suspend fun doWork(): Result = when {
 		// Succeed immediatly when not available
 		!isAvailable(context) -> Result.success()
-		// Clear all integration data when disabled
-		!userPreferences[UserPreferences.tvProviderEnabled] -> {
+		// Clear all integration data when disabled or when the user is protected with a PIN
+		!userPreferences[UserPreferences.tvProviderEnabled] || sessionRepository.visibility == SessionVisibility.LOCKED_USER -> {
 			clearChannels()
 			Result.success()
 		}
+		// Keep the items of the last user when signed out
+		sessionRepository.visibility == SessionVisibility.SIGNED_OUT -> Result.success()
 		// Retry later if no authenticated user is found
 		!api.isUsable -> Result.retry()
 		else -> try {

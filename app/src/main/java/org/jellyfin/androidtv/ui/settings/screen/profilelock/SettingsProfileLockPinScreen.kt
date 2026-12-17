@@ -16,10 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ProfileLockRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.ui.base.LocalInteractionTracker
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -35,6 +38,7 @@ fun SettingsProfileLockPinScreen() {
 	val interactionTracker = LocalInteractionTracker.current
 	val sessionRepository = koinInject<SessionRepository>()
 	val profileLockRepository = koinInject<ProfileLockRepository>()
+	val workManager = koinInject<WorkManager>()
 	val session = remember { sessionRepository.currentSession.value } ?: return
 	var chosenPin by remember { mutableStateOf<String?>(null) }
 	var mismatch by remember { mutableStateOf(false) }
@@ -48,6 +52,8 @@ fun SettingsProfileLockPinScreen() {
 				saving = true
 				profileLockRepository.setPin(session.serverId, session.userId, pin)
 				interactionTracker()
+				// Clears the titles this user has on the Android TV home screen
+				workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
 				router.back()
 			}
 			else -> chosenPin = null

@@ -66,6 +66,7 @@ interface AuthenticationRepository {
 }
 
 private const val HTTP_UNAUTHORIZED = 401
+private const val HTTP_FORBIDDEN = 403
 
 class AuthenticationRepositoryImpl(
 	private val jellyfin: Jellyfin,
@@ -84,13 +85,18 @@ class AuthenticationRepositoryImpl(
 				// Only the check was wanted, so end the session it started
 				result.accessToken?.let { token ->
 					api.update(accessToken = token)
-					runCatching { api.sessionApi.reportSessionEnded() }
+					try {
+						api.sessionApi.reportSessionEnded()
+					} catch (err: ApiClientException) {
+						Timber.w(err, "Unable to end the session used to check the password")
+					}
 				}
 				profileLockRepository.clearFailedAttempts(server.id, userId)
 				true
 			} catch (err: InvalidStatusException) {
 				Timber.w(err, "Password check failed")
-				if (err.status == HTTP_UNAUTHORIZED) false else null
+				// 403 means the account can't sign in now, for example outside its allowed hours
+				if (err.status == HTTP_UNAUTHORIZED || err.status == HTTP_FORBIDDEN) false else null
 			} catch (err: ApiClientException) {
 				Timber.w(err, "Unable to check the password")
 				null

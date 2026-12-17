@@ -56,6 +56,7 @@ class SessionRepositoryImpl(
 	private val userRepository: UserRepository,
 	private val serverRepository: ServerRepository,
 	private val telemetryPreferences: TelemetryPreferences,
+	private val profileLockRepository: ProfileLockRepository,
 ) : SessionRepository {
 	private val currentSessionMutex = Mutex()
 	private val _currentSession = MutableStateFlow<Session?>(null)
@@ -74,6 +75,7 @@ class SessionRepositoryImpl(
 
 			when {
 				alwaysAuthenticate -> destroyCurrentSession()
+				profileLockRepository.hasLocks && !destroyOnly -> destroyCurrentSession()
 				autoLoginBehavior == DISABLED -> destroyCurrentSession()
 				autoLoginBehavior == LAST_USER && !destroyOnly -> setCurrentSession(createLastUserSession())
 				autoLoginBehavior == SPECIFIC_USER && !destroyOnly -> {

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
 import org.jellyfin.androidtv.auth.model.AuthenticateMethod
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
@@ -13,9 +14,13 @@ import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
 import org.jellyfin.androidtv.auth.model.AutomaticAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.CredentialAuthenticateMethod
+import org.jellyfin.androidtv.auth.model.IncorrectPinState
 import org.jellyfin.androidtv.auth.model.LoginState
+import org.jellyfin.androidtv.auth.model.PinAuthenticateMethod
+import org.jellyfin.androidtv.auth.model.PinBlockedState
 import org.jellyfin.androidtv.auth.model.PrivateUser
 import org.jellyfin.androidtv.auth.model.QuickConnectAuthenticateMethod
+import org.jellyfin.androidtv.auth.model.RequirePinState
 import org.jellyfin.androidtv.auth.model.RequireSignInState
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.ServerUnavailableState
@@ -31,9 +36,11 @@ import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
+import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.AuthenticationResult
@@ -41,6 +48,7 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.UserDto
 import timber.log.Timber
 import java.time.Instant
+import java.util.UUID
 
 /**
  * Repository to manage authentication of the user in the app.
@@ -49,7 +57,16 @@ interface AuthenticationRepository {
 	fun authenticate(server: Server, method: AuthenticateMethod): Flow<LoginState>
 	fun logout(user: User): Boolean
 	fun getUserImageUrl(server: Server, user: User): String?
+
+	/**
+	 * Checks a user's password without changing the current session.
+	 * @return null when the server can't be reached
+	 */
+	suspend fun verifyPassword(server: Server, userId: UUID, username: String, password: String): Boolean?
 }
+
+private const val HTTP_UNAUTHORIZED = 401
+private const val HTTP_FORBIDDEN = 403
 
 class AuthenticationRepositoryImpl(
 	private val jellyfin: Jellyfin,
@@ -58,10 +75,38 @@ class AuthenticationRepositoryImpl(
 	private val userApiClient: ApiClient,
 	private val authenticationPreferences: AuthenticationPreferences,
 	private val defaultDeviceInfo: DeviceInfo,
+	private val profileLockRepository: ProfileLockRepository,
 ) : AuthenticationRepository {
+	override suspend fun verifyPassword(server: Server, userId: UUID, username: String, password: String): Boolean? =
+		withContext(Dispatchers.IO) {
+			val api = jellyfin.createApi(server.address, deviceInfo = defaultDeviceInfo.forUser(UUID.randomUUID()))
+			try {
+				val result by api.userApi.authenticateUserByName(username, password)
+				// Only the check was wanted, so end the session it started
+				result.accessToken?.let { token ->
+					api.update(accessToken = token)
+					try {
+						api.sessionApi.reportSessionEnded()
+					} catch (err: ApiClientException) {
+						Timber.w(err, "Unable to end the session used to check the password")
+					}
+				}
+				profileLockRepository.clearFailedAttempts(server.id, userId)
+				true
+			} catch (err: InvalidStatusException) {
+				Timber.w(err, "Password check failed")
+				// 403 means the account can't sign in now, for example outside its allowed hours
+				if (err.status == HTTP_UNAUTHORIZED || err.status == HTTP_FORBIDDEN) false else null
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to check the password")
+				null
+			}
+		}
+
 	override fun authenticate(server: Server, method: AuthenticateMethod): Flow<LoginState> {
 		return when (method) {
 			is AutomaticAuthenticateMethod -> authenticateAutomatic(server, method.user)
+			is PinAuthenticateMethod -> authenticatePin(server, method.user, method.pin)
 			is CredentialAuthenticateMethod -> authenticateCredential(server, method.username, method.password)
 			is QuickConnectAuthenticateMethod -> authenticateQuickConnect(server, method.secret)
 		}
@@ -74,10 +119,26 @@ class AuthenticationRepositoryImpl(
 		if (authenticationPreferences[AuthenticationPreferences.alwaysAuthenticate]) return flowOf(RequireSignInState)
 
 		val authStoreUser = authenticationStore.getUser(server.id, user.id)
-		// Try login with access token
-		return if (authStoreUser?.accessToken != null) authenticateToken(server, user.withToken(authStoreUser.accessToken))
-		// Require login
-		else flowOf(RequireSignInState)
+		return when {
+			// Require login
+			authStoreUser?.accessToken == null -> flowOf(RequireSignInState)
+			authStoreUser.lock != null -> flowOf(RequirePinState)
+			// Try login with access token
+			else -> authenticateToken(server, user.withToken(authStoreUser.accessToken))
+		}
+	}
+
+	private fun authenticatePin(server: Server, user: User, pin: String): Flow<LoginState> = flow {
+		when (val result = profileLockRepository.verifyPin(server.id, user.id, pin)) {
+			PinResult.Incorrect -> emit(IncorrectPinState)
+			is PinResult.Blocked -> emit(PinBlockedState(result.remaining))
+			PinResult.PasswordRequired -> emit(RequireSignInState)
+			PinResult.Correct -> {
+				val accessToken = authenticationStore.getUser(server.id, user.id)?.accessToken
+				if (accessToken == null) emit(RequireSignInState)
+				else emitAll(authenticateToken(server, user.withToken(accessToken)))
+			}
+		}
 	}
 
 	private fun authenticateCredential(server: Server, username: String, password: String) = flow {
@@ -129,6 +190,7 @@ class AuthenticationRepositoryImpl(
 		)
 
 		authenticateFinish(server, userInfo, accessToken)
+		profileLockRepository.clearFailedAttempts(server.id, user.id)
 		val success = setActiveSession(user, server)
 		if (success) {
 			emit(AuthenticatedState)

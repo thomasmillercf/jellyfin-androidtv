@@ -185,7 +185,7 @@ class StartupActivity : FragmentActivity() {
 
 		val intent = Intent(this, MainActivity::class.java)
 		// Clear navigation history
-		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_TASK_ON_HOME)
+		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_TASK_ON_HOME)
 		Timber.i("Opening next activity $intent")
 		startActivity(intent)
 		finishAfterTransition()

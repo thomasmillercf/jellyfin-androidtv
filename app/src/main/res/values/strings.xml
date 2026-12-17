@@ -701,6 +701,8 @@
     <string name="truehd_atmos">TrueHD Atmos</string>
     <string name="profile_lock">Profile lock</string>
     <string name="profile_lock_description">Ask for a PIN before this profile opens on this TV. Its password also opens it, so a profile without a password isn\'t protected.</string>
+    <string name="profile_lock_timeout">Lock when idle for</string>
+    <string name="profile_lock_timeout_description">Returns to the profile picker when no button is pressed. Playing media never counts as idle.</string>
     <string name="profile_lock_manage">This profile is locked. Open it to change its settings.</string>
     <string name="pin_set">Set PIN</string>
     <string name="pin_change">Change PIN</string>

@@ -47,6 +47,7 @@ class SessionRepositoryTests : FunSpec({
 
 		coVerify(exactly = 0) { serverRepository.getServer(any(), any()) }
 		repository.currentSession.value shouldBe null
+		repository.visibility shouldBe SessionVisibility.SIGNED_OUT
 	}
 
 	test("Leaving the app does not sign out the current user because another profile is locked") {
@@ -62,5 +63,6 @@ class SessionRepositoryTests : FunSpec({
 		repository.restoreSession(destroyOnly = false)
 
 		coVerify(exactly = 1) { serverRepository.getServer(serverId, any()) }
+		repository.visibility shouldBe SessionVisibility.PUBLIC
 	}
 })

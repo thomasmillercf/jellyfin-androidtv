@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ProfileLockRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.ui.base.LocalInteractionTracker
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
@@ -31,6 +32,7 @@ import org.koin.compose.koinInject
 fun SettingsProfileLockPinScreen() {
 	val router = LocalRouter.current
 	val scope = rememberCoroutineScope()
+	val interactionTracker = LocalInteractionTracker.current
 	val sessionRepository = koinInject<SessionRepository>()
 	val profileLockRepository = koinInject<ProfileLockRepository>()
 	val session = remember { sessionRepository.currentSession.value } ?: return
@@ -45,6 +47,7 @@ fun SettingsProfileLockPinScreen() {
 			pin -> scope.launch {
 				saving = true
 				profileLockRepository.setPin(session.serverId, session.userId, pin)
+				interactionTracker()
 				router.back()
 			}
 			else -> chosenPin = null

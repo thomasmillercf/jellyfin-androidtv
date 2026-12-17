@@ -38,6 +38,12 @@ enum class SessionRepositoryState {
 	SWITCHING_SESSION,
 }
 
+enum class SessionVisibility {
+	PUBLIC,
+	LOCKED_USER,
+	SIGNED_OUT,
+}
+
 interface SessionRepository {
 	val currentSession: StateFlow<Session?>
 	val state: StateFlow<SessionRepositoryState>
@@ -45,6 +51,13 @@ interface SessionRepository {
 	suspend fun restoreSession(destroyOnly: Boolean)
 	suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean
 	fun destroyCurrentSession()
+
+	fun lockCurrentSession()
+
+	/**
+	 * Whether content of the current user may be shown outside the app, like on the Android TV home screen.
+	 */
+	val visibility: SessionVisibility
 }
 
 class SessionRepositoryImpl(
@@ -118,6 +131,21 @@ class SessionRepositoryImpl(
 		serverRepository.setCurrentServer(null)
 		_currentSession.value = null
 		_state.value = SessionRepositoryState.READY
+	}
+
+	override val visibility: SessionVisibility
+		get() {
+			val session = currentSession.value
+			return when {
+				!profileLockRepository.hasLocks -> SessionVisibility.PUBLIC
+				session == null -> SessionVisibility.SIGNED_OUT
+				profileLockRepository.getLock(session.serverId, session.userId) != null -> SessionVisibility.LOCKED_USER
+				else -> SessionVisibility.PUBLIC
+			}
+		}
+
+	override fun lockCurrentSession() {
+		if (visibility == SessionVisibility.LOCKED_USER) destroyCurrentSession()
 	}
 
 	private suspend fun setCurrentSession(session: Session?): Boolean {

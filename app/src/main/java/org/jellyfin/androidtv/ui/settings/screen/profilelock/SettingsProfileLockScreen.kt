@@ -12,6 +12,7 @@ import org.jellyfin.androidtv.auth.repository.ProfileLockRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.LocalInteractionTracker
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -20,11 +21,13 @@ import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.koin.compose.koinInject
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun SettingsProfileLockScreen() {
 	val router = LocalRouter.current
 	val scope = rememberCoroutineScope()
+	val interactionTracker = LocalInteractionTracker.current
 	val sessionRepository = koinInject<SessionRepository>()
 	val userRepository = koinInject<UserRepository>()
 	val profileLockRepository = koinInject<ProfileLockRepository>()
@@ -51,11 +54,21 @@ fun SettingsProfileLockScreen() {
 		if (lock != null) {
 			item {
 				ListButton(
+					headingContent = { Text(stringResource(R.string.profile_lock_timeout)) },
+					captionContent = { Text(formatLockTimeout(lock.idleTimeout.milliseconds)) },
+					onClick = { router.push(Routes.PROFILE_LOCK_TIMEOUT) },
+					modifier = Modifier.focusKey(Routes.PROFILE_LOCK_TIMEOUT),
+				)
+			}
+
+			item {
+				ListButton(
 					leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
 					headingContent = { Text(stringResource(R.string.pin_remove)) },
 					onClick = {
 						scope.launch {
 							profileLockRepository.removePin(session.serverId, session.userId)
+							interactionTracker()
 							router.back()
 						}
 					},

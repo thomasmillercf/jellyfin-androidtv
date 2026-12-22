@@ -4,6 +4,10 @@ import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.jellyfin.androidtv.preference.constant.AppTheme
 
 @Composable
 fun JellyfinTheme(
@@ -33,4 +37,14 @@ object JellyfinTheme {
 
 	val shapes: Shapes
 		@Composable @ReadOnlyComposable get() = LocalShapes.current
+}
+
+object ActiveTheme {
+	var theme by mutableStateOf(AppTheme.DARK)
+
+	private val colorSchemes = AppTheme.entries.associateWith { it.colorScheme() }
+	private val themeShapes = AppTheme.entries.associateWith { it.shapes() }
+
+	val colorScheme: ColorScheme get() = colorSchemes.getValue(theme)
+	val shapes: Shapes get() = themeShapes.getValue(theme)
 }

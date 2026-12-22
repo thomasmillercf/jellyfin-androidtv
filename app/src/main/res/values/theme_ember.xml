@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <color name="theme_ember_accent">#FF5A36</color>
+    <color name="theme_ember_surface">#2A1B17</color>
+    <color name="theme_ember_background">#0D0908</color>
+
+    <style name="Theme.Jellyfin.Ember" parent="Theme.Jellyfin">
+        <item name="android:colorPrimary">@color/theme_ember_surface</item>
+        <item name="android:colorPrimaryDark">@color/theme_ember_surface</item>
+        <item name="android:colorAccent">@color/theme_ember_accent</item>
+        <item name="defaultBackground">@color/theme_ember_background</item>
+        <item name="cardImageBackground">@color/theme_ember_surface</item>
+        <item name="defaultSearchColor">@color/theme_ember_accent</item>
+        <item name="android:colorButtonNormal">@color/theme_ember_surface</item>
+        <item name="buttonDefaultHighlightBackground">@color/theme_ember_accent</item>
+        <item name="inputDefaultHighlightBackground">@color/theme_ember_accent</item>
+        <item name="popupMenuBackground">@color/theme_ember_surface</item>
+        <item name="progressPrimary">@color/theme_ember_accent</item>
+        <item name="controlIconForegroundActive">@color/theme_ember_accent</item>
+        <item name="cardRounding">2dp</item>
+        <item name="buttonRounding">2dp</item>
+        <item name="inputRounding">2dp</item>
+        <item name="popupMenuRounding">2dp</item>
+        <item name="tile_port_person_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_video_bg">@color/theme_ember_surface</item>
+        <item name="tile_land_folder_bg">@color/theme_ember_surface</item>
+        <item name="tile_chapter_bg">@color/theme_ember_surface</item>
+        <item name="tile_land_tv_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_tv_bg">@color/theme_ember_surface</item>
+        <item name="tile_actors_bg">@color/theme_ember_surface</item>
+        <item name="tile_land_photo_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_folder_bg">@color/theme_ember_surface</item>
+        <item name="tile_land_series_timer_bg">@color/theme_ember_surface</item>
+        <item name="tile_audio_bg">@color/theme_ember_surface</item>
+        <item name="tile_artists_bg">@color/theme_ember_surface</item>
+        <item name="tile_genres_bg">@color/theme_ember_surface</item>
+        <item name="tile_search_bg">@color/theme_ember_surface</item>
+        <item name="tile_suggestions_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_grid_bg">@color/theme_ember_surface</item>
+        <item name="tile_letters_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_guide_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_series_timer_bg">@color/theme_ember_surface</item>
+        <item name="tile_port_time_bg">@color/theme_ember_surface</item>
+    </style>
+</resources>

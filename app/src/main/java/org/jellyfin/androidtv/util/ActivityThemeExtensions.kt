@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.AppTheme
+import org.jellyfin.androidtv.ui.base.ActiveTheme
 import org.koin.android.ext.android.inject
 import timber.log.Timber
 
@@ -17,6 +18,16 @@ private val AppTheme.style
 		AppTheme.DARK -> R.style.Theme_Jellyfin
 		AppTheme.EMERALD -> R.style.Theme_Jellyfin_Emerald
 		AppTheme.MUTED_PURPLE -> R.style.Theme_Jellyfin_MutedPurple
+		AppTheme.MIDNIGHT_CINEMA -> R.style.Theme_Jellyfin_MidnightCinema
+		AppTheme.AURORA -> R.style.Theme_Jellyfin_Aurora
+		AppTheme.SUNSET -> R.style.Theme_Jellyfin_Sunset
+		AppTheme.NEON_ARCADE -> R.style.Theme_Jellyfin_NeonArcade
+		AppTheme.DEEP_OCEAN -> R.style.Theme_Jellyfin_DeepOcean
+		AppTheme.FOREST -> R.style.Theme_Jellyfin_Forest
+		AppTheme.CANDY_POP -> R.style.Theme_Jellyfin_CandyPop
+		AppTheme.EMBER -> R.style.Theme_Jellyfin_Ember
+		AppTheme.PURE_BLACK -> R.style.Theme_Jellyfin_PureBlack
+		AppTheme.ROSE_QUARTZ -> R.style.Theme_Jellyfin_RoseQuartz
 	}
 
 /**
@@ -44,6 +55,7 @@ fun FragmentActivity.applyTheme() {
 		} else {
 			Timber.i("Applying theme $theme")
 			viewModel.theme = theme
+			ActiveTheme.theme = theme
 			setTheme(theme.style)
 		}
 	}

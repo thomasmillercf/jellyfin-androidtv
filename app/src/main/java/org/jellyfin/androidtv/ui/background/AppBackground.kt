@@ -19,20 +19,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.koin.compose.koinInject
 
 @Composable
 private fun AppThemeBackground() {
+	val gradient = JellyfinTheme.colorScheme.backgroundGradient
+	if (gradient.isNotEmpty()) {
+		Box(
+			modifier = Modifier
+				.fillMaxSize()
+				.background(Brush.linearGradient(gradient))
+		)
+		return
+	}
+
 	val context = LocalContext.current
 	val themeBackground = remember(context.theme) {
 		val attributes = context.theme.obtainStyledAttributes(intArrayOf(R.attr.defaultBackground))
@@ -82,7 +93,7 @@ fun AppBackground() {
 					contentDescription = null,
 					alignment = Alignment.Center,
 					contentScale = ContentScale.Crop,
-					colorFilter = ColorFilter.tint(colorResource(R.color.background_filter), BlendMode.SrcAtop),
+					colorFilter = ColorFilter.tint(JellyfinTheme.colorScheme.backdropTint, BlendMode.SrcAtop),
 					modifier = Modifier
 						.fillMaxSize()
 						.then(if (blurBackground) Modifier.blur(10.dp) else Modifier)

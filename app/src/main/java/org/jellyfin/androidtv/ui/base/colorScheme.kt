@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.lerp
 import org.jellyfin.androidtv.preference.constant.AppTheme
 import org.jellyfin.design.Tokens
 
-fun colorScheme(): ColorScheme = ColorScheme(
+private fun defaultColorScheme(): ColorScheme = ColorScheme(
 	background = Tokens.Color.colorGrey975,
 	onBackground = Tokens.Color.colorBluegrey25,
 	button = Color(0xB3747474),
@@ -100,7 +100,7 @@ private fun themedColorScheme(
 	onAccent: Color,
 	text: Color,
 	focusRing: Color = accent,
-) = colorScheme().copy(
+) = defaultColorScheme().copy(
 	background = gradient.last(),
 	onBackground = text,
 	button = text.copy(alpha = 0.14f),
@@ -137,9 +137,9 @@ private fun themedColorScheme(
 )
 
 fun AppTheme.colorScheme(): ColorScheme = when (this) {
-	AppTheme.DARK -> colorScheme()
-	AppTheme.EMERALD -> colorScheme().copy(accent = Color(0xFF52B54B))
-	AppTheme.MUTED_PURPLE -> colorScheme().copy(accent = Color(0xFF627EC8))
+	AppTheme.DARK -> defaultColorScheme()
+	AppTheme.EMERALD -> defaultColorScheme().copy(accent = Color(0xFF52B54B))
+	AppTheme.MUTED_PURPLE -> defaultColorScheme().copy(accent = Color(0xFF627EC8))
 	AppTheme.MIDNIGHT_CINEMA -> themedColorScheme(
 		gradient = listOf(Color(0xFF0B1026), Color(0xFF05060F)),
 		surface = Color(0xFF141A38),

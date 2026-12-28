@@ -72,7 +72,7 @@ android {
 
 		debug {
 			// Use different application id to run release and debug at the same time
-			applicationIdSuffix = ".debug"
+			applicationIdSuffix = ".themes"
 
 			// Set package names used in various XML files
 			resValue("string", "app_id", namespace + applicationIdSuffix)

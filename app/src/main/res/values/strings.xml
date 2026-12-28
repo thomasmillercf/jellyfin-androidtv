@@ -375,6 +375,16 @@
     <string name="user_picker_last_user_summary">Use the last active account</string>
     <string name="lbl_switch_user">Switch account</string>
     <string name="pref_theme_muted_purple">Muted purple</string>
+    <string name="pref_theme_midnight_cinema">Midnight Cinema</string>
+    <string name="pref_theme_aurora">Aurora</string>
+    <string name="pref_theme_sunset">Sunset</string>
+    <string name="pref_theme_neon_arcade">Neon Arcade</string>
+    <string name="pref_theme_deep_ocean">Deep Ocean</string>
+    <string name="pref_theme_forest">Forest</string>
+    <string name="pref_theme_candy_pop">Candy Pop</string>
+    <string name="pref_theme_ember">Ember</string>
+    <string name="pref_theme_pure_black">Pure Black</string>
+    <string name="pref_theme_rose_quartz">Rose Quartz</string>
     <string name="no_network_permissions">Jellyfin requires network permissions to function</string>
     <string name="press_to_close">Press to close</string>
     <string name="saved_servers">Saved servers</string>

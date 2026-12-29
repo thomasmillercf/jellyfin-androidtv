@@ -41,6 +41,7 @@ object JellyfinTheme {
 
 object ActiveTheme {
 	var theme by mutableStateOf(AppTheme.DARK)
+	var cards3d by mutableStateOf(true)
 
 	private val colorSchemes = AppTheme.entries.associateWith { it.colorScheme() }
 	private val themeShapes = AppTheme.entries.associateWith { it.shapes() }

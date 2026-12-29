@@ -46,6 +46,7 @@ fun FragmentActivity.applyTheme() {
 	val viewModel by viewModels<ThemeViewModel>()
 	val userPreferences by inject<UserPreferences>()
 	val theme = userPreferences[UserPreferences.appTheme]
+	ActiveTheme.cards3d = userPreferences[UserPreferences.cards3dEnabled]
 
 	if (viewModel.theme != theme) {
 		if (viewModel.theme != null) {

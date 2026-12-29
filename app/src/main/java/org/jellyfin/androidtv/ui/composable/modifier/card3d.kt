@@ -26,8 +26,8 @@ private const val SWAY_ANGLE = 9f
 private const val CAMERA_DISTANCE = 7f
 
 // Leaves room for the near edge, which perspective enlarges past the bounds of the view
-private const val REST_SCALE = 0.87f
-private const val FOCUS_SCALE = 0.95f
+private const val REST_SCALE = 0.83f
+private const val FOCUS_SCALE = 0.93f
 
 private val noSway = mutableFloatStateOf(0f)
 

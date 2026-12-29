@@ -36,12 +36,14 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.ImageType
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.composable.item.ItemCard
 import org.jellyfin.androidtv.ui.composable.item.ItemCardBaseItemOverlay
 import org.jellyfin.androidtv.ui.composable.item.ItemPreview
+import org.jellyfin.androidtv.ui.composable.modifier.card3d
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowType
@@ -306,6 +308,8 @@ private fun CardViewHolderContent(
 	}
 
 	val usePreview = displayConfig.overrideShowInfo ?: showInfo
+	val userPreferences = koinInject<UserPreferences>()
+	val cards3dEnabled = remember(item) { userPreferences[UserPreferences.cards3dEnabled] }
 
 	val card = @Composable {
 		ItemCard(
@@ -375,6 +379,7 @@ private fun CardViewHolderContent(
 				}
 			},
 			modifier = Modifier
+				.then(if (cards3dEnabled) Modifier.card3d(focused, JellyfinTheme.shapes.medium) else Modifier)
 				.size(size)
 				.then(
 					if (focused) Modifier.border(2.dp, JellyfinTheme.colorScheme.focusRing, JellyfinTheme.shapes.medium)

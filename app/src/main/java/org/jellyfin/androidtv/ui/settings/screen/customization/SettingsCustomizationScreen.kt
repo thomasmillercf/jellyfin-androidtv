@@ -75,6 +75,18 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			var cards3dEnabled by rememberPreference(userPreferences, UserPreferences.cards3dEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.cards_3d)) },
+				captionContent = { Text(stringResource(R.string.cards_3d_description)) },
+				trailingContent = { Checkbox(checked = cards3dEnabled) },
+				onClick = { cards3dEnabled = !cards3dEnabled },
+				modifier = Modifier.focusKey("cards_3d_enabled")
+			)
+		}
+
+		item {
 			var backdropBehavior by rememberPreference(userPreferences, UserPreferences.backdropBehavior)
 
 			ListButton(

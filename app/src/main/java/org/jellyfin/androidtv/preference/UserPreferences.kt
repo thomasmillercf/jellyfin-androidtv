@@ -45,6 +45,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var appTheme = enumPreference("app_theme", AppTheme.DARK)
 
 		/**
+		 * Tilt cards in 3D while browsing
+		 */
+		var cards3dEnabled = booleanPreference("cards_3d_enabled", true)
+
+		/**
 		 * Behavior of app background while browsing
 		 */
 		var backdropBehavior = enumPreference("backdrop_behavior", BackdropBehavior.BACKDROP_WITH_BLUR)

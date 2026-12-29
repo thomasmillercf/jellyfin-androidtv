@@ -25,6 +25,10 @@ private const val REST_ANGLE = 24f
 private const val SWAY_ANGLE = 9f
 private const val CAMERA_DISTANCE = 7f
 
+// Leaves room for the near edge, which perspective enlarges past the bounds of the view
+private const val REST_SCALE = 0.87f
+private const val FOCUS_SCALE = 0.95f
+
 private val noSway = mutableFloatStateOf(0f)
 
 /**
@@ -53,7 +57,10 @@ fun Modifier.card3d(focused: Boolean, shape: Shape): Modifier {
 			rotationY = REST_ANGLE * (1f - focus) + SWAY_ANGLE * sway * focus
 			rotationX = -SWAY_ANGLE / 3f * sway * focus
 			cameraDistance = CAMERA_DISTANCE
-			shadowElevation = (4.dp + 20.dp * focus.coerceIn(0f, 1f)).toPx()
+			val scale = REST_SCALE + (FOCUS_SCALE - REST_SCALE) * focus.coerceIn(0f, 1f)
+			scaleX = scale
+			scaleY = scale
+			shadowElevation = (6.dp * focus.coerceIn(0f, 1f)).toPx()
 			this.shape = shape
 			clip = true
 		}

@@ -13,7 +13,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +33,6 @@ import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.base.shapes
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.util.applyTheme
 import org.koin.compose.koinInject
@@ -44,7 +42,7 @@ fun SettingsCustomizationThemeScreen() {
 	val router = LocalRouter.current
 	val activity = LocalActivity.current
 	val userPreferences = koinInject<UserPreferences>()
-	var appTheme by rememberPreference(userPreferences, UserPreferences.appTheme)
+	val appTheme = remember { userPreferences[UserPreferences.appTheme] }
 
 	DisposableEffect(Unit) {
 		onDispose { ActiveTheme.theme = userPreferences[UserPreferences.appTheme] }
@@ -71,7 +69,7 @@ fun SettingsCustomizationThemeScreen() {
 				trailingContent = { RadioButton(checked = appTheme == entry) },
 				interactionSource = interactionSource,
 				onClick = {
-					appTheme = entry
+					userPreferences[UserPreferences.appTheme] = entry
 					router.back()
 					(activity as? FragmentActivity)?.applyTheme()
 				},

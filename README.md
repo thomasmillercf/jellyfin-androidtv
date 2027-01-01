@@ -1,7 +1,39 @@
-<h1 align="center">Jellyfin for Android TV</h1>
-<h3 align="center">Part of the <a href="https://jellyfin.org">Jellyfin Project</a></h3>
+<h1 align="center">Jellyfin for Android TV, with a profile lock</h1>
+<h3 align="center">A fork that keeps children out of the grown-ups' profile on a shared TV</h3>
 
 ---
+
+<p align="center">
+<img width="800" alt="The PIN screen shown after picking the Adults profile" src=".github/readme/profile-lock-pin.png"/>
+</p>
+
+## Profile lock
+
+On a family TV, anyone holding the remote can open any profile. This fork adds an optional PIN to each profile, so the children can open theirs
+straight away while the adult one stays locked.
+
+- **A PIN made for a remote.** It has 4 to 6 digits. Up and down pick a row, then left, OK or right picks the digit.
+- **Locks by itself.** A locked profile goes back to the profile picker when no button is pressed for 5 minutes, or a time you pick, from
+  1 to 60 minutes. Playing media never counts as idle. It also locks when you press Home or the TV goes to sleep.
+- **Children can't switch it off.** Changing or removing the PIN asks for the current PIN or the account password first.
+- **Guessing is slowed down.** After 5 wrong PINs there is a growing wait, and after 10 only the password works.
+- **Forgotten PINs are easy to fix.** Sign in with the password instead.
+
+To set it up, open the profile you want to lock and go to **Settings → Profile lock → Set PIN**. Give that account a password too, because the
+password also opens the profile.
+
+<p align="center">
+<img width="800" alt="The profile lock settings: change PIN, lock when idle for 5 minutes, remove PIN" src=".github/readme/profile-lock-settings.png"/>
+</p>
+
+The PIN is stored as a salted hash on the TV and is never sent to the server, so it works with any Jellyfin server and each TV can have its own.
+It is a barrier for children, not strong security: someone with developer access to the TV could get around it.
+
+The lock is only in this fork. The official app in the stores below doesn't have it, so [build the app](#building) to use it.
+
+## About Jellyfin for Android TV
+
+This fork is based on the official app, which is part of the [Jellyfin Project](https://jellyfin.org). The rest of this page comes from there.
 
 <p align="center">
 <img alt="Logo banner" src="https://raw.githubusercontent.com/jellyfin/jellyfin-ux/master/branding/SVG/banner-logo-solid.svg?sanitize=true"/>

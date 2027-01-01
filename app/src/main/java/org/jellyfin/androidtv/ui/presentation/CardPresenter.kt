@@ -36,14 +36,12 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.ImageType
-import org.jellyfin.androidtv.ui.base.ActiveTheme
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.composable.item.ItemCard
 import org.jellyfin.androidtv.ui.composable.item.ItemCardBaseItemOverlay
 import org.jellyfin.androidtv.ui.composable.item.ItemPreview
-import org.jellyfin.androidtv.ui.composable.modifier.card3d
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowType
@@ -377,7 +375,6 @@ private fun CardViewHolderContent(
 				}
 			},
 			modifier = Modifier
-				.then(if (ActiveTheme.cards3d) Modifier.card3d(focused, JellyfinTheme.shapes.medium) else Modifier)
 				.size(size)
 				.then(
 					if (focused) Modifier.border(2.dp, JellyfinTheme.colorScheme.focusRing, JellyfinTheme.shapes.medium)

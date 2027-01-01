@@ -13,7 +13,6 @@ import androidx.work.WorkManager
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.ui.base.ActiveTheme
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
@@ -72,21 +71,6 @@ fun SettingsCustomizationScreen() {
 				captionContent = { Text(stringResource(watchedIndicatorBehavior.nameRes)) },
 				onClick = { router.push(Routes.CUSTOMIZATION_WATCHED_INDICATOR) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_WATCHED_INDICATOR)
-			)
-		}
-
-		item {
-			var cards3dEnabled by rememberPreference(userPreferences, UserPreferences.cards3dEnabled)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.cards_3d)) },
-				captionContent = { Text(stringResource(R.string.cards_3d_description)) },
-				trailingContent = { Checkbox(checked = cards3dEnabled) },
-				onClick = {
-					cards3dEnabled = !cards3dEnabled
-					ActiveTheme.cards3d = cards3dEnabled
-				},
-				modifier = Modifier.focusKey("cards_3d_enabled")
 			)
 		}
 
